@@ -1,0 +1,642 @@
+# PROJETO TCC - CHATBOT
+# Objetivo: Automatizar atendimento via WhatsApp
+name: jornada_tcc
+
+# Tratamento de erro do sistema
+flow:
+    error:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: ☹ Estamos com problemas sistêmicos.
+                next:
+                    next: fim
+                    on_trigger_time_out: fim
+
+# Inicialização da jornada do chatbot
+    init:
+        class: InitAction
+        parameters:
+            DEFAULT:
+                config:
+                next:
+                    next: inicio
+
+# Mensagem inicial de boas-vindas
+    inicio:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Olá! Eu sou o Dr. Dentinho, o assistente virtual.
+                    trigger_time_out: 3000
+                next:
+                    next: sleep_tcc
+                    on_trigger_time_out: fim
+
+# Tempo de espera antes do menu principal
+    sleep_tcc:
+        class: SleepAction
+        parameters:
+            DEFAULT:
+                config:
+                    sleep_time: 3
+                    trigger_time_out: 3000
+                next:
+                    next: menu_inicial
+                    on_trigger_time_out: fim
+
+# Menu LGPD e privacidade de dados
+    menu_inicial:
+        class: MessageOptionsAction 
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Durante o atendimento posso precisar de alguns dados pessoais.
+                        Em nosso consultório, levamos sua privacidade a sério. Coletamos apenas os dados necessários para o seu atendimento (nome, CPF e contato). 
+                        Seus dados são usados exclusivamente para fins de atendimento e saúde, conforme a LGPD. Você pode solicitar a exclusão deles a qualquer momento falando diretamente com um de nossos atendentes.
+
+                        _Você pode acessar detalhes em nosso termo de privacidade abaixo 👇_
+                    kind: buttons
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: MENU_INICIAL
+                    chance_time_out: 900
+                    hint_message: |
+                        Não compreendi... Vamos tentar novamente?
+                    time_out_message: |
+                        Poxa... Não identifiquei sua resposta. 🫥
+                    options:
+                        - value: Termo de Privacidade
+                          label: Termo de Privacidade
+                          action: termo_privacidade
+                          
+                        - value: Encerrar Atendimento 
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Exibição do termo de privacidade
+    termo_privacidade:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        📄 *Nossa Política de Privacidade:*
+                        
+                        1. *Coleta:* Nome e CPF para agendamento.
+                        2. *Uso:* Apenas para gestão da sua saúde e avisos de consulta.
+                        3. *Segurança:* Seus dados estão protegidos em nosso sistema.
+                next:
+                    next: sleep_termo
+                    on_trigger_time_out: fim
+
+# Tempo de leitura do termo
+    sleep_termo:
+        class: SleepAction
+        parameters:
+            DEFAULT:
+                config:
+                    sleep_time: 8
+                    trigger_time_out: 3000
+                next:
+                    next: da_termo_privacidade
+                    on_trigger_time_out: fim
+
+# Confirmação de aceite dos termos
+    da_termo_privacidade:
+        class: MessageOptionsAction 
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Você está de acordo com os termos de privacidade?
+                    kind: buttons
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: ACEITE_TERMOS
+                    chance_time_out: 900
+                    hint_message: |
+                        Não compreendi... Vamos tentar novamente?
+                    time_out_message: |
+                        Poxa... Não identifiquei sua resposta. 🫥
+                    options:
+                        - value: Sim, prosseguir
+                          label: Sim, prosseguir
+                          action: menu_boasvindas
+                          
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Coleta do nome do paciente
+    menu_boasvindas:
+        class: MessageInputAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Para iniciarmos seu cadastro, como você gostaria de ser chamado(a)?
+                        (Por favor, digite seu *nome completo*)
+                    hint_message: |
+                        Desculpe, não identifiquei sua resposta. Vamos tentar novamente?
+                    time_out_message: |
+                        Hum... eu não identifiquei sua mensagem, vamos tentar novamente?
+                    regex: "^(?=.*[A-Za-zÀ-ÖØ-öø-ÿ])[A-Za-zÀ-ÖØ-öø-ÿ' -]{3,}$"
+                    chances: 3
+                    chance_time_out: 900
+                    trigger_time_out: 3000
+                    slot: NOME_INFORMADO
+                next:
+                    next: pedir_cpf
+                    on_overflow: overflow
+                    on_silence: silencio
+                    on_trigger_time_out: fim
+
+# Coleta o CPF do paciente
+    pedir_cpf:
+        class: MessageInputAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Agora, por favor, digite seu *CPF* (apenas os 11 números).
+                    hint_message: |
+                        O CPF informado parece inválido. Digite apenas os 11 números, sem pontos ou traços.
+                    time_out_message: |
+                        Ainda está por aí? Preciso do seu CPF para continuar o atendimento
+                    regex: "^[0-9]{11}$"
+                    chances: 3
+                    chance_time_out: 900
+                    trigger_time_out: 3000
+                    slot: CPF_INFORMADO
+                next:
+                    next: assunto_atendimento
+                    on_overflow: overflow
+                    on_silence: silencio
+                    on_trigger_time_out: fim
+
+# Menu principal de atendimento
+    assunto_atendimento:
+        class: MessageOptionsAction 
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        {{ journey.slots.NOME_INFORMADO }}, é um prazer poder te atender hoje 🤩
+                        
+                        Como posso te ajudar?
+                    kind: list
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: ASSUNTO_ATEND
+                    chance_time_out: 900
+                    hint_message: |
+                        Não compreendi... Vamos tentar novamente?
+                    time_out_message: |
+                        Poxa... Não identifiquei sua resposta. 🫥
+                    options:
+                        - value: Agendar Consulta 📅
+                          label: Agendar Consulta 📅
+                          action: agend_consul
+                          
+                        - value: Ver Localização 📍
+                          label: Ver Localização 📍
+                          action: ver_localiza
+                          
+                        - value: Falar com Humano 👤
+                          label: Falar com Humano 👤
+                          action: falar_human
+                          
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+                          
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Menu de tipos de consulta
+    agend_consul:
+        class: MessageOptionsAction 
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Perfeito! Vamos realizar seu agendamento 📅
+                        
+                        Qual tipo de atendimento você deseja?
+                    kind: list
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: TIPO_CONSULTA
+                    chance_time_out: 900
+                    hint_message: |
+                        Não consegui identificar o tipo de atendimento.
+                    time_out_message: |
+                        Ainda está por aí? 😊
+                    options:
+                        - value: Primeira Consulta 📋
+                          label: Primeira Consulta 📋
+                          action: escolher_data
+
+                        - value: Limpeza Dentária 🦷
+                          label: Limpeza Dentária 🦷
+                          action: escolher_data
+
+                        - value: Manutenção Ortodôntica 🔧
+                          label: Manutenção Ortodôntica 🔧
+                          action: escolher_data
+
+                        - value: Avaliação Odontológica 🔎
+                          label: Avaliação Odontológica 🔎
+                          action: escolher_data
+
+                        - value: Solicitar Orçamento 💰
+                          label: Solicitar Orçamento 💰
+                          action: escolher_data
+
+                        - value: Falar com um Atendente 👤
+                          label: Falar com um Atendente 👤
+                          action: falar_human
+
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Escolha da data do atendimento
+    escolher_data:
+        class: MessageOptionsAction 
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Perfeito! Escolha uma data disponível para seu atendimento 📅
+                    kind: list
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: DATA_CONSULTA
+                    chance_time_out: 900
+                    hint_message: |
+                        Não consegui identificar a data desejada.
+                    time_out_message: |
+                        Ainda preciso que escolha uma data 😊
+                    options:
+                        - value: 19/10/2026 - Segunda-feira
+                          label: 19/10/2026 - Segunda-feira
+                          action: escolher_horario
+
+                        - value: 20/10/2026 - Terça-feira
+                          label: 20/10/2026 - Terça-feira
+                          action: escolher_horario
+
+                        - value: 21/10/2026 - Quarta-feira
+                          label: 21/10/2026 - Quarta-feira
+                          action: escolher_horario
+
+                        - value: 22/10/2026 - Quinta-feira
+                          label: 22/10/2026 - Quinta-feira
+                          action: escolher_horario
+
+                        - value: Falar com um Atendente 👤
+                          label: Falar com um Atendente 👤
+                          action: falar_human
+
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Escolha do horário da consulta
+    escolher_horario:
+        class: MessageOptionsAction 
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        Ótimo! Agora escolha um horário disponível para sua consulta ⏰
+                    kind: list
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: HORARIO_CONSULTA
+                    chance_time_out: 900
+                    hint_message: |
+                        Não consegui identificar o horário selecionado.
+                    time_out_message: |
+                        Ainda preciso que escolha um horário 😊
+                    options:
+                        - value: 09:00
+                          label: 09:00
+                          action: confirmar_agendamento
+
+                        - value: 10:30
+                          label: 10:30
+                          action: confirmar_agendamento
+
+                        - value: 14:00
+                          label: 14:00
+                          action: confirmar_agendamento
+
+                        - value: 16:30
+                          label: 16:30
+                          action: confirmar_agendamento
+
+                        - value: Falar com um Atendente 👤
+                          label: Falar com um Atendente 👤
+                          action: falar_human
+
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Confirmação final do agendamento
+    confirmar_agendamento:
+        class: MessageOptionsAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        📋 Confirme os dados do seu agendamento:
+                        
+                        👤 Paciente: {{ journey.slots.NOME_INFORMADO }}
+                        
+                        🪪 CPF: {{ journey.slots.CPF_INFORMADO }}
+
+                        🦷 Atendimento: {{ journey.slots.TIPO_CONSULTA }}
+                        
+                        📅 Data: {{ journey.slots.DATA_CONSULTA }}
+                        
+                        ⏰ Horário: {{ journey.slots.HORARIO_CONSULTA }}
+                        
+                        Deseja confirmar o agendamento?
+                    kind: list
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: CONFIRMAR_AGENDAMENTO
+                    chance_time_out: 900
+                    hint_message: |
+                        Não consegui identificar sua resposta.
+                    time_out_message: |
+                        Ainda preciso da confirmação do agendamento 😊
+                    options:
+                        - value: Confirmar Agendamento ✅
+                          label: Confirmar Agendamento ✅
+                          action: agendamento_sucesso
+
+                        - value: Escolher Horário ⏰
+                          label: Escolher Horário ⏰
+                          action: escolher_horario
+
+                        - value: Escolher Data 📅
+                          label: Escolher Data 📅
+                          action: escolher_data
+
+                        - value: Falar com um Atendente 👤
+                          label: Falar com um Atendente 👤
+                          action: falar_human
+
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Mensagem de sucesso do agendamento
+    agendamento_sucesso:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        ✅ Seu agendamento foi realizado com sucesso!
+                        
+                        📋 Resumo do agendamento:
+                        
+                        👤 Paciente: {{ journey.slots.NOME_INFORMADO }}
+                        
+                        🪪 CPF: {{ journey.slots.CPF_INFORMADO }}
+                        
+                        🦷 Atendimento: {{ journey.slots.TIPO_CONSULTA }}
+                        
+                        📅 Data: {{ journey.slots.DATA_CONSULTA }}
+                        
+                        ⏰ Horário: {{ journey.slots.HORARIO_CONSULTA }}
+                        
+                        📍 Consultório Dr. Dentinho
+                        
+                        🗺 Localização:
+                        https://maps.app.goo.gl/ivS2AAMghHFk5g9B9
+                        
+                        🕐 Pedimos que chegue com 10 minutos de antecedência.
+                        
+                        Em caso de dúvidas ou imprevistos, entre em contato com nossa equipe.
+                        
+                        Agradecemos pela preferência 💙
+                next:
+                    next: fim_encerramento
+                    on_trigger_time_out: fim
+
+# Informações de localização do consultório
+    ver_localiza:
+        class: MessageOptionsAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        📍 *Localização do Consultório Dr. Dentinho*
+                        
+                        🏢 Praça São João Batista, 50 - Centro
+                        📌 Barueri/SP
+                        
+                        🗺 Clique no link abaixo para abrir no Google Maps:
+                        
+                        https://maps.app.goo.gl/ivS2AAMghHFk5g9B9
+                        
+                        🚗 Possuímos estacionamento no local.
+                        
+                        Como deseja continuar?
+                    kind: buttons
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: MENU_LOCALIZACAO
+                    chance_time_out: 900
+                    hint_message: |
+                        Não consegui identificar sua resposta.
+                    time_out_message: |
+                        Ainda preciso da sua resposta 😊
+                    options:
+                        - value: Agendar Consulta 📅
+                          label: Agendar Consulta 📅
+                          action: agend_consul
+
+                        - value: Voltar ao Menu 🏠
+                          label: Voltar ao Menu 🏠
+                          action: assunto_atendimento
+
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Fluxo de atendimento humano
+    falar_human:
+        class: MessageOptionsAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        👤 Você solicitou atendimento humano.
+
+                        No momento não há atendentes disponíveis para continuar o atendimento.
+
+                        Este consultório utiliza um ambiente de demonstração acadêmica desenvolvido para apresentação de TCC.
+
+                        😊 Como deseja continuar?
+                    kind: buttons
+                    chances: 3
+                    trigger_time_out: 3000
+                    slot: MENU_HUMANO
+                    chance_time_out: 900
+                    hint_message: |
+                        Não consegui identificar sua resposta.
+                    time_out_message: |
+                        Ainda preciso da sua resposta 😊
+                    options:
+                        - value: Voltar ao Menu 🏠
+                          label: Voltar ao Menu 🏠
+                          action: assunto_atendimento
+
+                        - value: Encerrar Atendimento
+                          label: Encerrar Atendimento
+                          action: fim_encerramento
+
+                    options_sort:
+                        - scope: all
+                          field: value
+                          direction: AS_IS
+                next:
+                    on_overflow: overflow
+                    on_trigger_time_out: fim
+                    on_silence: silencio
+
+# Encerramento padrão do atendimento
+    fim_encerramento:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        👋 Agradecemos pelo seu contato!
+                        
+                        Foi um prazer atender você hoje 😊
+                        
+                        Sempre que precisar, nosso assistente virtual Dr. Dentinho estará disponível para ajudar com agendamentos, informações e atendimento inicial.
+                        
+                        Até breve! 🦷
+                    trigger_time_out: 3000
+                next:
+                    next: fim
+                    on_trigger_time_out: fim
+
+# Encerramento por excesso de tentativas inválidas
+    overflow:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        ❌ Identificamos muitas tentativas inválidas durante o atendimento.
+                        
+                        Por segurança e organização do sistema, o atendimento será encerrado automaticamente.
+                        
+                        😊 Caso deseje iniciar um novo atendimento, basta enviar um "Oi".
+                    trigger_time_out: 4000
+                next:
+                    next: fim
+                    on_trigger_time_out: fim
+
+# Encerramento por inatividade do usuário
+    silencio:
+        class: MessageReadOnlyAction
+        parameters:
+            DEFAULT:
+                config:
+                    message: |
+                        ⏳ Percebemos que você ficou ausente por um tempo.
+                        
+                        Para manter a segurança e organização do atendimento, sua sessão foi encerrada automaticamente.
+                        
+                        🦷 Mas não se preocupe! Sempre que precisar, basta enviar um "Oi" para iniciar uma nova conversa com o Dr. Dentinho 😊
+                    trigger_time_out: 4000
+                next:
+                    next: fim
+                    on_trigger_time_out: fim
+
+# Finalização da jornada
+    fim:
+        class: FinishAction
+        parameters:
+            DEFAULT:
+                config:
+                next:
